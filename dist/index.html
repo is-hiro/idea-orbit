@@ -12,41 +12,45 @@
 </head>
 <body>
   <div class="app-shell">
-    <aside class="sidebar" id="sidebar" aria-label="Навигация">
+    <aside class="sidebar" id="sidebar" aria-label="Навигация" data-i18n-label="navigation">
       <button class="brand" data-action="map">
-        <span class="brand-mark" data-icon="orbit"></span>
-        <span><strong>Идеосфера</strong><small>Планер проектов</small></span>
+        <img class="brand-mark" src="./icon.png" width="41" height="41" alt="">
+        <span><strong data-i18n="brand">Идеосфера</strong><small data-i18n="projectPlanner">Планер проектов</small></span>
       </button>
-      <div class="nav-label">ПРОСТРАНСТВО</div>
+      <div class="nav-label" data-i18n="workspace">ПРОСТРАНСТВО</div>
       <nav class="side-nav">
-        <button class="nav-item is-active" data-action="map"><span data-icon="network"></span><span>Карта проектов</span></button>
+        <button class="nav-item is-active" data-action="map"><span data-icon="network"></span><span data-i18n="projectMap">Карта проектов</span></button>
       </nav>
-      <div class="nav-label nav-label-projects">ПРОЕКТЫ <button class="icon-button" data-action="new-project" aria-label="Новый проект" title="Новый проект"><span data-icon="plus"></span></button></div>
-      <nav class="side-nav project-nav" id="project-nav" aria-label="Проекты"></nav>
+      <div class="nav-label nav-label-projects"><span data-i18n="projectList">ПРОЕКТЫ</span> <button class="icon-button" data-action="new-project" aria-label="Новый проект" data-i18n-label="newProject" title="Новый проект" data-i18n-title="newProject"><span data-icon="plus"></span></button></div>
+      <nav class="side-nav project-nav" id="project-nav" aria-label="Проекты" data-i18n-label="projects"></nav>
       <div class="sidebar-bottom">
         <button class="obsidian-card" data-action="obsidian">
           <span class="obsidian-mark" data-icon="obsidian"></span>
-          <span><strong>Obsidian</strong><small>Импорт и экспорт</small></span>
+          <span><strong>Obsidian</strong><small data-i18n="importExport">Импорт и экспорт</small></span>
           <span class="obsidian-arrow" data-icon="chevronRight"></span>
         </button>
-        <button class="sidebar-foot" data-action="help"><span data-icon="circleHelp"></span> Справка и клавиши</button>
+        <button class="sidebar-foot" data-action="help"><span data-icon="circleHelp"></span><span data-i18n="help">Справка и клавиши</span></button>
       </div>
     </aside>
     <div class="main-shell">
       <header class="topbar">
-        <button class="icon-button sidebar-toggle" data-action="toggle-sidebar" aria-label="Меню"><span data-icon="menu"></span></button>
+        <button class="icon-button sidebar-toggle" data-action="toggle-sidebar" aria-label="Меню" data-i18n-label="menu"><span data-icon="menu"></span></button>
         <div class="breadcrumbs" id="breadcrumbs"></div>
         <div class="top-actions">
-          <button class="search-trigger" data-action="search" aria-label="Поиск"><span data-icon="search"></span><span>Поиск</span><kbd>Ctrl K</kbd></button>
-          <button class="icon-button top-inspector-toggle" data-action="toggle-inspector" aria-label="Панель деталей" title="Панель деталей"><span data-icon="panel"></span></button>
+          <button class="search-trigger" data-action="search" aria-label="Поиск" data-i18n-label="search"><span data-icon="search"></span><span data-i18n="search">Поиск</span><kbd>Ctrl K</kbd></button>
+          <button class="icon-button top-inspector-toggle" data-action="toggle-inspector" aria-label="Панель деталей" data-i18n-label="detailsPanel" title="Панель деталей" data-i18n-title="detailsPanel"><span data-icon="panel"></span></button>
+          <div class="language-switch" role="group" data-i18n-label="language" aria-label="Язык интерфейса">
+            <button type="button" lang="en" data-action="language" data-id="en" aria-label="English" aria-pressed="false">EN</button>
+            <button type="button" lang="ru" data-action="language" data-id="ru" aria-label="Русский" aria-pressed="true">RU</button>
+          </div>
           <button class="primary-button" data-action="new"><span data-icon="plus"></span><span id="new-label">Новый проект</span></button>
         </div>
       </header>
       <div class="workspace-body">
-        <main class="canvas" id="canvas" aria-label="Карта проектов">
+        <main class="canvas" id="canvas" aria-label="Карта проектов" data-i18n-label="projectMap">
           <div class="map-world" id="map-world">
             <div class="group-layer" id="group-layer"></div>
-            <svg class="edges" id="edges" aria-hidden="true"></svg>
+            <svg class="edges" id="edges" data-i18n-label="links" aria-label="Связи"></svg>
             <div class="bubble-layer" id="bubble-layer"></div>
           </div>
           <div class="selection-box" id="selection-box" hidden></div>
@@ -55,35 +59,35 @@
             <h1 id="canvas-title">Карта проектов</h1>
             <p class="canvas-description" id="canvas-description">Откройте проект или выделите рамкой несколько проектов.</p>
           </section>
-          <div class="canvas-tools" aria-label="Инструменты холста">
+          <div class="canvas-tools" aria-label="Инструменты холста" data-i18n-label="canvasTools">
             <div class="tool-group">
-              <button class="icon-button is-active" data-action="pointer" aria-label="Выделение рамкой" aria-pressed="true" title="Выделение рамкой (V)"><span data-icon="marquee"></span></button>
-              <button class="icon-button" data-action="hand" aria-label="Перемещение холста" aria-pressed="false" title="Перемещение холста (H или удерживать пробел)"><span data-icon="hand"></span></button>
+              <button class="icon-button is-active" data-action="pointer" aria-label="Выделение рамкой" data-i18n-label="marquee" aria-pressed="true" title="Выделение рамкой (V)" data-i18n-title="marqueeHint"><span data-icon="marquee"></span></button>
+              <button class="icon-button" data-action="hand" aria-label="Перемещение холста" data-i18n-label="pan" aria-pressed="false" title="Перемещение холста (H или удерживать пробел)" data-i18n-title="panHint"><span data-icon="hand"></span></button>
             </div>
             <div class="tool-group">
-              <button class="icon-button" data-action="zoom-out" aria-label="Уменьшить" title="Уменьшить"><span data-icon="minus"></span></button>
-              <button class="zoom-value" data-action="reset" id="zoom-value" title="Сбросить масштаб">100%</button>
-              <button class="icon-button" data-action="zoom-in" aria-label="Увеличить" title="Увеличить"><span data-icon="plus"></span></button>
+              <button class="icon-button" data-action="zoom-out" aria-label="Уменьшить" data-i18n-label="zoomOut" title="Уменьшить" data-i18n-title="zoomOut"><span data-icon="minus"></span></button>
+              <button class="zoom-value" data-action="reset" id="zoom-value" title="Сбросить масштаб" data-i18n-title="resetZoom">100%</button>
+              <button class="icon-button" data-action="zoom-in" aria-label="Увеличить" data-i18n-label="zoomIn" title="Увеличить" data-i18n-title="zoomIn"><span data-icon="plus"></span></button>
               <span class="tool-divider"></span>
-              <button class="icon-button" data-action="fit" aria-label="Вписать карту" title="Вписать карту (0)"><span data-icon="expand"></span></button>
+              <button class="icon-button" data-action="fit" aria-label="Вписать карту" data-i18n-label="fit" title="Вписать карту (0)" data-i18n-title="fitHint"><span data-icon="expand"></span></button>
             </div>
             <div class="tool-group canvas-edit-tools">
-              <button type="button" class="icon-button" id="canvas-add" data-action="new" aria-label="Новый проект" title="Новый проект"><span data-icon="plus"></span></button>
-              <button type="button" class="icon-button" id="canvas-delete" data-action="delete-selected" aria-label="Удалить выбранное" title="Удалить выбранное (Delete)" aria-keyshortcuts="Delete" disabled><span data-icon="trash"></span></button>
+              <button type="button" class="icon-button" id="canvas-add" data-action="new" aria-label="Новый проект" data-i18n-label="newProject" title="Новый проект" data-i18n-title="newProject"><span data-icon="plus"></span></button>
+              <button type="button" class="icon-button" id="canvas-delete" data-action="delete-selected" aria-label="Удалить выбранное" data-i18n-label="deleteSelection" title="Удалить выбранное (Delete)" aria-keyshortcuts="Delete" disabled><span data-icon="trash"></span></button>
             </div>
           </div>
         </main>
-        <aside class="inspector" id="inspector" aria-label="Детали выделения">
+        <aside class="inspector" id="inspector" aria-label="Детали выделения" data-i18n-label="selectionDetails">
           <div class="inspector-top"><span class="inspector-eyebrow" id="inspector-label">ДЕТАЛИ</span>
-            <button type="button" class="icon-button" data-action="close-inspector" aria-label="Скрыть детали"><span data-icon="close"></span></button>
+            <button type="button" class="icon-button" data-action="close-inspector" aria-label="Скрыть детали" data-i18n-label="hideDetails"><span data-icon="close"></span></button>
           </div>
           <div class="inspector-content inspector-cards" id="inspector-content"></div>
-          <div class="inspector-empty" id="inspector-empty" hidden><p>Выберите проект или идею</p></div>
+          <div class="inspector-empty" id="inspector-empty" hidden><p data-i18n="pickIdeaOrProject">Выберите проект или идею</p></div>
         </aside>
       </div>
     </div>
   </div>
-  <div class="context-menu" id="context-menu" role="menu" aria-label="Действия" hidden></div>
+  <div class="context-menu" id="context-menu" role="menu" aria-label="Действия" data-i18n-label="actions" hidden></div>
   <dialog class="modal" id="modal" aria-labelledby="modal-title"></dialog>
   <div class="toast" id="toast" role="status" hidden></div>
   <input type="file" id="import-files" accept=".md,.markdown,text/markdown" multiple hidden>

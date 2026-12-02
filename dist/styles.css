@@ -30,7 +30,8 @@ h1, h2, h3, p { margin: 0; }
 .app-shell { width: 100%; height: 100vh; height: 100dvh; display: grid; grid-template-columns: var(--sidebar) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); overflow: hidden; }
 .sidebar { display: flex; flex-direction: column; height: 100%; min-height: 0; gap: 0; background: #10111a; border-right: 1px solid var(--line); padding: 21px 13px 15px; z-index: 4; }
 .brand { display: flex; align-items: center; gap: 11px; height: 42px; margin: 0 6px 25px; padding: 0; text-align: left; }
-.brand-mark, .obsidian-mark { display: grid; place-items: center; flex: 0 0 auto; border: 1px solid #3c3258; color: #c8b7ff; width: 41px; height: 41px; border-radius: 12px; background: linear-gradient(140deg, #332650, #211930); }
+.brand-mark { display: block; flex: 0 0 auto; object-fit: contain; }
+.obsidian-mark { display: grid; place-items: center; flex: 0 0 auto; border: 1px solid #3c3258; color: #c8b7ff; width: 41px; height: 41px; border-radius: 12px; background: linear-gradient(140deg, #332650, #211930); }
 .brand strong { display: block; font-size: 19px; line-height: 1.15; font-weight: 720; letter-spacing: -.55px; }
 .sidebar small { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; line-height: 1.2; }
 .obsidian-card strong { display: block; font-size: .88rem; font-weight: 660; }
@@ -46,7 +47,7 @@ h1, h2, h3, p { margin: 0; }
 .nav-count { margin-left: auto; font-size: .77rem; color: var(--muted); }
 .project-nav { overflow: auto; align-content: start; padding: 2px 0 8px; }
 .project-nav-item { min-height: 34px; font-size: .87rem; }
-.project-dot { width: 7px; height: 7px; margin: 0 6px 0 5px; background: var(--color); border-radius: 50%; min-width: 7px; box-shadow: 0 0 10px color-mix(in srgb, var(--color), transparent 62%); }
+.project-nav-icon { display: inline-flex; flex: 0 0 16px; color: var(--color); }
 .sidebar-bottom { margin-top: auto; padding-top: 10px; }
 .obsidian-card { width: 100%; padding: 9px; display: flex; text-align: left; align-items: center; gap: 9px; border: 1px solid var(--line); border-radius: 10px; background: #171724; }
 .obsidian-card:hover { background: #201b31; border-color: #3f3357; }
@@ -214,6 +215,13 @@ kbd { font: 11px/1.2 "Cascadia Mono", monospace; color: #aaa9be; border: 1px sol
   .inspector-content { padding-inline: 12px; }
   .bubble-label { font-size: .76rem; }
 }
+.language-switch { position: relative; isolation: isolate; display: grid; grid-template-columns: repeat(2, 1fr); flex: 0 0 69px; height: 34px; padding: 2px; border: 1px solid #303047; border-radius: 8px; background: #141520; }
+.language-switch::before { content: ""; position: absolute; inset: 2px auto 2px 2px; width: calc(50% - 2px); z-index: -1; border-radius: 5px; background: #33294f; transform: translateX(100%); transition: transform 230ms cubic-bezier(.2,.8,.2,1); }
+html[lang="en"] .language-switch::before { transform: translateX(0); }
+.language-switch button { padding: 0; border-radius: 5px; font-size: .73rem; font-weight: 720; line-height: 1; color: var(--muted); transition: color 200ms ease; }
+.language-switch button:hover { color: var(--text); }
+.language-switch button[aria-pressed="true"] { color: #eee5ff; }
+.language-switch button:focus-visible { outline-offset: -2px; }
 @media (max-width: 760px) {
   .app-shell { display: block; }
   .sidebar { position: absolute; left: 0; top: 56px; bottom: 0; height: auto; width: min(250px, 85vw); z-index: 8; display: none; box-shadow: 10px 0 45px #04040ab8; }
@@ -221,6 +229,7 @@ kbd { font: 11px/1.2 "Cascadia Mono", monospace; color: #aaa9be; border: 1px sol
   .sidebar-toggle { display: grid; }
   .topbar { justify-content: flex-start; min-height: 56px; padding: 0 8px; gap: 5px; }
   .top-actions { margin-left: auto; gap: 5px; }
+  .language-switch { flex-basis: 57px; height: 32px; }
   .breadcrumbs { gap: 5px; }
   .breadcrumbs > :not(.crumb-current, .group-back) { display: none; }
   .breadcrumbs.has-group-back .crumb-current { display: none; }
@@ -237,6 +246,10 @@ kbd { font: 11px/1.2 "Cascadia Mono", monospace; color: #aaa9be; border: 1px sol
   .canvas-description { font-size: .85rem; }
   .canvas-tools { bottom: 14px; left: 11px; gap: 4px; }
   .tool-group { --tool-size: 29px; padding: 3px; }
+}
+@media (max-width: 400px) {
+  #new-label { display: none; }
+  .top-actions .primary-button { justify-content: center; min-width: 32px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
@@ -273,8 +286,20 @@ kbd { font: 11px/1.2 "Cascadia Mono", monospace; color: #aaa9be; border: 1px sol
 }
 .edge.is-emphasis { opacity: .92; stroke: #9180c3; }
 .edge.is-interproject { stroke: #a48cdd; opacity: .92; stroke-width: 1.9; }
+.edge { pointer-events: none; }
+.edge-hit { fill: none; stroke: transparent; stroke-width: 16; vector-effect: non-scaling-stroke; pointer-events: stroke; cursor: pointer; }
+.edge-hit:focus { outline: none; }
+.edge-hit:hover + .edge, .edge-hit:focus-visible + .edge { stroke: #c9b5ff; opacity: 1; stroke-width: 2.4; }
+.edge.is-selected { stroke: #e6d5ff; opacity: 1; stroke-width: 3; filter: drop-shadow(0 0 4px #b58aff); }
 .group-layer { position: absolute; inset: 0; }
-.project-sphere { position: absolute; }
+.project-sphere {
+  position: absolute;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--color), transparent 49%);
+  background: radial-gradient(circle, transparent 41%, color-mix(in srgb, var(--color), transparent 94%) 74%,
+    color-mix(in srgb, var(--color), transparent 88%));
+  box-shadow: inset 0 0 24px color-mix(in srgb, var(--color), transparent 90%);
+}
 .project-sphere::before {
   content: "";
   position: absolute;
@@ -387,7 +412,8 @@ kbd { font: 11px/1.2 "Cascadia Mono", monospace; color: #aaa9be; border: 1px sol
 .context-action.is-danger, .context-action.is-danger > svg { color: #ffc2c6; }
 .context-separator { height: 1px; background: #3b3655; margin: 4px; }
 .delete-list { max-height: 10rem; overflow: auto; margin: 0 0 12px; padding-left: 1.4rem; overflow-wrap: anywhere; }
-.project-sphere.is-in-selection .group-label { color: #f0e5ff; border-color: #9c80df; }
+.project-sphere.is-in-selection { border-color: color-mix(in srgb, var(--color), white 20%); }
+.project-sphere.is-in-selection .group-label { color: #f0e5ff; }
 
 .map-world .bubble { cursor: grab; }
 .canvas.is-holding-node, .canvas.is-holding-node .bubble, .canvas.is-panning .bubble { cursor: grabbing; }
@@ -400,6 +426,17 @@ kbd { font: 11px/1.2 "Cascadia Mono", monospace; color: #aaa9be; border: 1px sol
 .inspector-card-single > .inspector-card-body, .inspector-card-single .inspector-editor { display: flex; flex: 1; flex-direction: column; min-width: 0; }
 .inspector-card .project-heading { flex: 1; }
 .inspector-card .project-hero > .icon-button { flex: none; }
+button.project-mark:hover { border-color: var(--accent); }
+.icon-field { min-width: 0; padding: 0; margin: 0 0 13px; border: 0; }
+.inspector-editor .icon-field { margin-bottom: 0; }
+.icon-field legend { margin-bottom: 8px; padding: 0; color: #d6d4e5; font-size: .87rem; }
+.icon-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(30px, 1fr)); gap: 4px; }
+.icon-option { position: relative; display: grid; place-items: center; aspect-ratio: 1; border: 1px solid #34354c; border-radius: 6px; background: #151623; color: #a7a5bc; }
+.icon-option input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; }
+.icon-option:hover { border-color: #7d68ad; color: var(--text); }
+.icon-option:has(input:checked) { border-color: #9478d5; background: #302544; color: #e4d7ff; }
+.icon-option:has(input:focus-visible) { outline: 2px solid #aa91fb; outline-offset: 1px; }
+.icon-option > svg { pointer-events: none; }
 .inspector-card .inspector-footer { padding-inline: 0; }
 .inspector-accordion { padding-block: 10px; }
 .inspector-accordion .inspector-card { border: 1px solid #2c2d42; border-radius: 9px; background: #151621; }

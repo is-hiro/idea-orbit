@@ -4,7 +4,7 @@
 
 <h1 align="center">Idea Orbit</h1>
 
-Idea Orbit is a visual project planner. Map ideas, tasks, and notes on a canvas, link related items, and exchange Markdown files with Obsidian. The interface is in Russian.
+Idea Orbit is a visual project planner. Map ideas, tasks, and notes on a canvas, link related items, and exchange Markdown files with Obsidian. Use the EN/RU switch in the toolbar to change the interface language. Choose project and idea icons when creating an item or editing its details.
 
 ## Run locally
 

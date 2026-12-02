@@ -31,7 +31,21 @@ const icons = {
   menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',
   trash:'<path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/>',
   folder:'<path d="M3 6h7l2 2h9v12H3z"/>',
+  star:'<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9L12 3Z"/>',
+  flag:'<path d="M5 21V4m0 1c5-4 9 4 14 0v11c-5 4-9-4-14 0"/>',
+  music:'<path d="M9 18V5l11-2v13M9 9l11-2"/><ellipse cx="6" cy="18" rx="3" ry="2"/><ellipse cx="17" cy="16" rx="3" ry="2"/>',
+  code:'<path d="m8 6-6 6 6 6m8-12 6 6-6 6M14 4l-4 16"/>',
+  heart:'<path d="M20.5 5.6a5.2 5.2 0 0 0-7.4 0L12 6.7l-1.1-1.1a5.2 5.2 0 1 0-7.4 7.4l1.1 1.1 7.4 7.4 8.5-8.5a5.2 5.2 0 0 0 0-7.4Z"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
 };
+
+export const nodeIcons = [
+  'orbit', 'bulb', 'sparkles', 'star', 'flag', 'target', 'check', 'list',
+  'file', 'folder', 'book', 'layers', 'palette', 'camera', 'music', 'code',
+  'compass', 'globe', 'zap', 'network', 'link', 'grid', 'heart', 'clock',
+];
+
+export const isNodeIcon = name => nodeIcons.includes(name);
 
 export function icon(name, size = 20) {
   return '<svg aria-hidden="true" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">' + (icons[name] || icons.bulb) + '</svg>';

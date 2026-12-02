@@ -1,3 +1,6 @@
+import { isNodeIcon } from './content.js';
+import { t } from './i18n.js';
+
 const types = new Set(['idea', 'plan', 'task', 'done', 'note']);
 const mdFile = /\.m(?:d|arkdown)$/i;
 const encoder = new TextEncoder();
@@ -49,6 +52,7 @@ export async function parseMarkdownFiles(files) {
     return {
       title, source, description: stripped.trim(), type: planner && types.has(fields.type) ? fields.type : 'note',
       color: planner && /^#[\da-f]{6}$/i.test(fields.color) ? fields.color : undefined,
+      icon: planner && isNodeIcon(fields.icon) ? fields.icon : undefined,
       links: [...new Set(links.filter(Boolean))], tasks,
       ...(planner ? { parent: fields.parent ?? '', tags: fields.tags, x: fields.x, y: fields.y } : {}),
     };
@@ -112,8 +116,8 @@ function zip(files) {
 function readablePath(value) {
   return cleanPath(value).split('/').filter(Boolean).map(part => {
     const name = part.replace(/[\x00-\x1f<>:"\\|?*#^\[\]%]/g, ' ').trim().replace(/[. ]+$/, '').slice(0, 100);
-    return /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(name) ? '_' + name : name || 'Заметка';
-  }).join('/') || 'Заметка';
+    return /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(name) ? '_' + name : name || t('note');
+  }).join('/') || t('note');
 }
 
 function markdownFiles(state) {
@@ -129,7 +133,7 @@ function markdownFiles(state) {
   }
   return state.nodes.map(node => {
     const fields = {
-      ideasfera: 1, title: node.title, type: node.type, color: node.color, tags: node.tags || [],
+      ideasfera: 1, title: node.title, type: node.type, color: node.color, icon: node.icon, tags: node.tags || [],
       parent: paths.get(node.parentId) || '', x: node.x ?? null, y: node.y ?? null,
     };
     const front = Object.entries(fields).filter(([, value]) => value !== undefined).map(([key, value]) => key + ': ' + JSON.stringify(value)).join('\n');
@@ -138,7 +142,7 @@ function markdownFiles(state) {
     for (const item of state.nodes) if (item.parentId === node.id) linked.push(item.id);
     const links = [...new Set(linked)].filter(id => paths.has(id)).map(id => '- [[' + paths.get(id) + ']]');
     const body = ['---', front, '---', '', '# ' + node.title.replace(/\r?\n/g, ' '), '', node.description || ''];
-    if (links.length) body.push('', '<!-- ideasfera-links -->', '## Связи', '', ...links);
+    if (links.length) body.push('', '<!-- ideasfera-links -->', '## ' + t('links'), '', ...links);
     return [paths.get(node.id) + '.md', body.join('\n') + '\n'];
   });
 }
@@ -148,7 +152,7 @@ export function exportMarkdown(state) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'Идеосфера.zip';
+  link.download = t('archiveName');
   document.body.append(link);
   link.click();
   link.remove();
