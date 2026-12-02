@@ -8,8 +8,9 @@ const world = $('#map-world');
 const bubbleLayer = $('#bubble-layer');
 const edges = $('#edges');
 const inspector = $('#inspector');
+const inspectorContent = $('#inspector-content');
 const contextMenu = $('#context-menu');
-let menuContext = null;
+let menuTrigger = null;
 const selectionBox = $('#selection-box');
 const motion = createMotion({ layer: bubbleLayer, edges, onFrame: updateGroupGlow });
 const modal = $('#modal');
@@ -41,7 +42,6 @@ let selectedId = state.nodes.find(node => node.id === 'assistant')?.id ??
 let groupIds = [];
 let groupReturn = null;
 let selectedMany = new Set();
-let inspectorEdit = null;
 let dragFrames = new Map();
 let groupSpheres = [];
 let spaceHeld = false;
@@ -89,6 +89,7 @@ function notify(message) {
 const additionalIcons = {
   obsidian: '<path d="M12 2 6 6l-3 9 5 6 10 1 4-8-4-7-6-5Z" fill="currentColor" fill-opacity=".26"/><path d="m12 2 1 7 5-2m-5 2-5 12m5-12 9 5M6 6l7 3 5 13"/>',
   chevronRight: '<path d="m9 6 6 6-6 6"/>',
+  arrowLeft: '<path d="m12 6-6 6 6 6m-6-6h13"/>',
   edit: '<path d="m16 4 4 4M4 20l4-.8L20 7a2.8 2.8 0 0 0-4-4L4.8 15.8 4 20Z"/>',
   copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
   marquee: '<rect x="4" y="4" width="16" height="16" rx="2" stroke-dasharray="3 3"/>',
@@ -282,9 +283,6 @@ function drawMap() {
   }
   $('#canvas-title').textContent = groups.size ? 'Открытые проекты' : scope?.title ?? 'Карта проектов';
   $('#canvas-description').textContent = groups.size || scope ? '' : 'Откройте проект или выделите рамкой несколько проектов.';
-  const back = $('#leave-selection');
-  back.hidden = !groups.size;
-  back.textContent = groupReturn?.scopeId ? 'Назад к проекту' : 'К карте проектов';
   updateCanvasActions();
   motion.set({ nodes, positions, connections: connectionsFor(positions), selectedId, width, height });
   setCamera();
@@ -388,7 +386,13 @@ function paintNav() {
     act('project-nav', '<span class="project-dot" style="' + colorStyle(node) + '"></span><span>' + esc(node.title) + '</span>',
       'nav-item project-nav-item' + (scopeId === node.id || groupIds.includes(node.id) ? ' is-active' : ''), '', node.id)).join('');
   $('.side-nav [data-action="map"]').classList.toggle('is-active', !scope && !groupIds.length);
-  $('#breadcrumbs').innerHTML = act('map', glyph('grid', 16) + '<span>Проекты</span>', 'breadcrumb') +
+  const returnToProject = Boolean(groupReturn?.scopeId);
+  const back = groupIds.length
+    ? act('leave-selection', glyph('arrowLeft', 17) + '<span>' + (returnToProject ? 'К проекту' : 'К карте') + '</span>',
+      'breadcrumb group-back', returnToProject ? 'Назад к проекту' : 'К карте проектов')
+    : act('map', glyph('grid', 16) + '<span>Проекты</span>', 'breadcrumb');
+  $('#breadcrumbs').classList.toggle('has-group-back', Boolean(groupIds.length));
+  $('#breadcrumbs').innerHTML = back +
     (scope || groupIds.length ? '<span class="crumb-separator">' + glyph('chevronRight', 13) + '</span><span class="crumb-current">' +
       esc(scope?.title ?? 'Открытые проекты') + '</span>' : '');
 }
@@ -449,69 +453,124 @@ function relatedRow(node) {
     'related-item', '', node.id);
 }
 
+function inspectorCard(id) {
+  return [...inspectorContent.children].find(card => card.dataset.id === id);
+}
+
+function revealInspectorCard(id) {
+  const card = inspectorCard(id);
+  if (card?.matches('details')) card.open = true;
+  return card;
+}
+
 function editInInspector(id) {
-  if (selectedId !== id || !get(id)) return;
-  inspectorEdit = id;
+  if (!get(id)) return;
+  if (!selectedNodes().some(node => node.id === id)) selectNode(id);
   inspectorOpen = true;
-  paintInspector();
-  $('#inspector-editor [name="title"]').focus({ preventScroll: true });
-}
-
-function cancelInspectorEdit() {
-  inspectorEdit = null;
-  paintInspector();
-  $('[data-action="edit"]', inspector)?.focus({ preventScroll: true });
-}
-
-function paintInspectorEditor(node) {
-  if ($('#inspector-editor', inspector)) return;
-  inspector.innerHTML = '<div class="inspector-top"><span class="inspector-eyebrow">РЕДАКТИРОВАНИЕ</span>' +
-    act('close-inspector', glyph('close', 18), 'icon-button', 'Скрыть детали') + '</div>' +
-    '<form class="inspector-editor" id="inspector-editor" data-id="' + esc(node.id) + '">' +
-    '<div class="inspector-content">' + editorFields(node) + '</div><div class="inspector-footer inspector-edit-actions">' +
-    act('delete-ask', glyph('trash', 16), 'icon-button', 'Удалить ' + (node.parentId ? 'идею' : 'проект'), node.id) +
-    act('cancel-inspector-edit', 'Отмена', 'secondary-button') +
-    '<button class="primary-button" type="submit">Сохранить</button></div></form>';
-}
-
-function paintInspector() {
-  const node = get(selectedId);
   syncPanels();
-  if (node && inspectorEdit === node.id) {
-    paintInspectorEditor(node);
-    return;
-  }
-  inspectorEdit = null;
-  const top = '<div class="inspector-top"><span class="inspector-eyebrow">ДЕТАЛИ</span><div>' +
-    (node ? act('edit', glyph('edit', 17), 'icon-button', 'Редактировать', node.id) : '') +
-    act('close-inspector', glyph('close', 18), 'icon-button', 'Скрыть детали') + '</div></div>';
-  if (!node) {
-    inspector.innerHTML = top + '<div class="inspector-empty"><p>Выберите проект или идею</p></div>';
-    return;
-  }
+  const card = revealInspectorCard(id);
+  if (!$('.inspector-editor', card)) paintInspectorCard(get(id), card, true);
+  $('.inspector-editor [name="title"]', card).focus();
+}
+
+function finishInspectorEdit(id) {
+  const card = inspectorCard(id);
+  $('.inspector-editor', card)?.remove();
+  paintInspector();
+  $('[data-action="edit"]', card)?.focus({ preventScroll: true });
+}
+
+function inspectorLinks(node) {
   const links = related(node);
-  const linksButton = act('link', glyph('link', 17) + '<span>Управлять связями</span>', 'detail-button', '', node.id);
-  const openObsidian = state.vault && node.source ? act('obsidian-node', glyph('external', 16) + '<span>Открыть в Obsidian</span>', 'detail-button secondary-detail', '', node.id) : '';
+  return '<div class="section-header"><h3>Связи <span class="section-count">' + links.length + '</span></h3>' +
+    act('link', glyph('plus', 17), 'icon-button', 'Управлять связями', node.id) + '</div><div class="related-list">' +
+    (links.length ? links.map(relatedRow).join('') : '<p class="description">Связей на этой карте пока нет</p>') + '</div>';
+}
+
+function paintInspectorCard(node, card, editing = false) {
+  const multiple = card.matches('details');
+  const label = detailLabel(node);
+  const tags = nodeTags(node);
+  const edit = editing ? '' : act('edit', glyph('edit', 17), 'icon-button', 'Редактировать', node.id);
+  const titleField = '<label class="field inline-title"><span>Название</span><input name="title" maxlength="160" value="' +
+    esc(node.title) + '" required></label>';
+  const hero = '<div class="project-hero"><span class="project-mark">' + glyph(node.icon || meta(node).icon, 24) +
+    '</span><div class="project-heading">' + (editing ? titleField : '<h2>' + esc(node.title) + '</h2>') +
+    '<span class="status-pill">' + label + '</span></div>' + edit + '</div>';
+  const heading = multiple
+    ? (editing ? titleField : '<div class="inspector-card-tools"><span class="status-pill">' + label + '</span>' + edit + '</div>')
+    : hero;
   const copy = '<button type="button" class="icon-button copy-description" data-action="copy-description" data-id="' +
     esc(node.id) + '" aria-label="Копировать описание" title="Копировать описание"' +
     (node.description?.trim() ? '' : ' disabled') + '>' + glyph('copy', 16) + '</button>';
-  const tags = nodeTags(node);
-  const swatches = palette.map((hex, i) => '<button class="swatch' + (color(node.color).toLowerCase() === hex ? ' is-active' : '') +
+  const description = editing
+    ? '<label class="field"><span>Описание</span><textarea name="description" rows="4" placeholder="Добавьте описание. Для связи укажите [[Название]].">' +
+      esc(node.description) + '</textarea></label><label class="field"><span>Теги через запятую</span><input name="tags" value="' +
+      esc(node.tags?.join(', ')) + '"></label>'
+    : '<div class="section-header"><h3>Описание</h3>' + copy + '</div><p class="description">' + describe(node.description) + '</p>' +
+      (tags.length ? '<div class="tag-row">' + tags.map(tag => act('tag-search', '#' + esc(tag), 'tag', 'Искать по тегу #' + tag, tag)).join('') + '</div>' : '');
+  const activeColor = color(node.color).toLowerCase();
+  const swatches = palette.map((hex, i) => '<button type="button" class="swatch' + (activeColor === hex ? ' is-active' : '') +
     '" data-action="color" data-id="' + hex + '" aria-label="Цвет ' + ['лавандовый', 'сиреневый', 'розовый', 'янтарный', 'зелёный', 'бирюзовый', 'голубой'][i] +
-    '" style="--swatch:' + hex + '" aria-pressed="' + (color(node.color).toLowerCase() === hex) + '"></button>').join('');
-  inspector.innerHTML = top + '<div class="inspector-content"><div class="project-hero" style="' + colorStyle(node) + '">' +
-    '<span class="project-mark">' + glyph(node.icon || meta(node).icon, 24) + '</span><div class="project-heading"><h2>' + esc(node.title) +
-    '</h2><span class="status-pill">' + detailLabel(node) + '</span></div></div>' +
-    '<section class="inspector-section"><div class="section-header"><h3>Описание</h3>' +
-    copy + '</div><p class="description">' + describe(node.description) + '</p>' +
-    (tags.length ? '<div class="tag-row">' + tags.map(tag => act('tag-search', '#' + esc(tag), 'tag', 'Искать по тегу #' + tag, tag)).join('') + '</div>' : '') + '</section>' +
+    '" style="--swatch:' + hex + '" aria-pressed="' + (activeColor === hex) + '"></button>').join('');
+  const linksButton = act('link', glyph('link', 17) + '<span>Управлять связями</span>', 'detail-button', '', node.id);
+  const openObsidian = state.vault && node.source
+    ? act('obsidian-node', glyph('external', 16) + '<span>Открыть в Obsidian</span>', 'detail-button secondary-detail', '', node.id) : '';
+  const content = heading + '<section class="inspector-section">' + description + '</section>' +
     '<section class="inspector-section"><div class="section-header"><h3>Цвет</h3></div><div class="swatches">' + swatches +
     '<label class="custom-swatch" title="Свой цвет">' + glyph('palette', 17) +
-    '<input type="color" id="custom-color" aria-label="Свой цвет" value="' + color(node.color) + '"></label></div></section>' +
-    '<section class="inspector-section"><div class="section-header"><h3>Связи <span class="section-count">' + links.length + '</span></h3>' +
-    act('link', glyph('plus', 17), 'icon-button', 'Управлять связями', node.id) + '</div><div class="related-list">' +
-    (links.length ? links.map(relatedRow).join('') : '<p class="description">Связей на этой карте пока нет</p>') + '</div></section></div>' +
-    '<div class="inspector-footer">' + linksButton + openObsidian + '</div>';
+    '<input type="color" class="inspector-color" name="color" aria-label="Свой цвет" value="' + activeColor + '"></label></div></section>' +
+    '<section class="inspector-section inspector-links">' + inspectorLinks(node) + '</section>' +
+    '<div class="inspector-footer">' + linksButton + openObsidian + (editing ? '<div class="inspector-edit-actions">' +
+      act('delete-ask', glyph('trash', 16), 'icon-button', 'Удалить ' + (node.parentId ? 'идею' : 'проект'), node.id) +
+      act('cancel-inspector-edit', 'Отмена', 'secondary-button', '', node.id) +
+      '<button class="primary-button" type="submit">Сохранить</button></div>' : '') + '</div>';
+  card.style.cssText = colorStyle(node);
+  const summaryTitle = $('.inspector-summary-title', card);
+  if (summaryTitle) summaryTitle.textContent = node.title;
+  $('.inspector-card-body', card).innerHTML = editing ? '<form class="inspector-editor">' + content + '</form>' : content;
+}
+
+function createInspectorCard(node, multiple) {
+  const card = document.createElement(multiple ? 'details' : 'article');
+  card.className = 'inspector-card' + (multiple ? '' : ' inspector-card-single');
+  card.dataset.id = node.id;
+  if (multiple) {
+    card.open = node.id === selectedId;
+    const project = node.parentId && groupIds.length ? get(projectOf(node)) : null;
+    card.innerHTML = '<summary><span class="related-icon">' + glyph(node.icon || meta(node).icon, 16) +
+      '</span><span class="related-text"><strong class="inspector-summary-title"></strong>' +
+      (project ? '<small>' + esc(project.title) + '</small>' : '') + '</span><span class="inspector-chevron">' +
+      glyph('chevronRight', 15) + '</span></summary>';
+  }
+  card.insertAdjacentHTML('beforeend', '<div class="inspector-card-body"></div>');
+  return card;
+}
+
+function paintInspector() {
+  syncPanels();
+  const nodes = selectedNodes();
+  const multiple = nodes.length > 1;
+  $('#inspector-label').textContent = multiple ? 'ВЫБРАНО ' + nodes.length : 'ДЕТАЛИ';
+  inspectorContent.classList.toggle('inspector-accordion', multiple);
+  $('#inspector-empty').hidden = nodes.length > 0;
+  const existing = new Map([...inspectorContent.children].map(card => [card.dataset.id, card]));
+  const sameSelection = existing.size === nodes.length && nodes.every(node => existing.has(node.id));
+  for (const [index, node] of nodes.entries()) {
+    let card = existing.get(node.id);
+    if (!card || card.matches('details') !== multiple) {
+      card?.remove();
+      card = createInspectorCard(node, multiple);
+    }
+    if ($('.inspector-editor', card)) $('.inspector-links', card).innerHTML = inspectorLinks(node);
+    else paintInspectorCard(node, card);
+    if (inspectorContent.children[index] !== card) {
+      inspectorContent.insertBefore(card, inspectorContent.children[index] ?? null);
+    }
+    existing.delete(node.id);
+  }
+  for (const card of existing.values()) card.remove();
+  if (!sameSelection) inspectorContent.scrollTop = 0;
 }
 
 function render() {
@@ -534,9 +593,24 @@ function goMap() {
 
 function selectNode(id) {
   selectedId = id;
-  selectedMany.clear();
+  if (!selectedMany.has(id)) selectedMany.clear();
   inspectorOpen = true;
   render();
+  revealInspectorCard(id);
+}
+
+function toggleNodeSelection(id) {
+  const visible = new Set(graphNodes().map(node => node.id));
+  const ids = new Set(selectedNodes().map(node => node.id).filter(value => visible.has(value)));
+  if (ids.delete(id)) selectedId = ids.values().next().value ?? null;
+  else {
+    ids.add(id);
+    selectedId = id;
+  }
+  selectedMany = ids;
+  inspectorOpen = true;
+  render();
+  revealInspectorCard(selectedId);
 }
 
 function openNode(id) {
@@ -560,8 +634,10 @@ function showGroups(ids, selection = []) {
   if (projects.length < 2) return;
   if (!groupIds.length) groupReturn = { scopeId, selectedId, camera: { ...camera } };
   groupIds = projects;
-  if (selection.length) selectedId = selection[0];
-  else if (!projects.includes(projectOf(get(selectedId)))) selectedId = projects[0];
+  if (selection.length) {
+    selectedId = selection[0];
+    inspectorOpen = true;
+  } else if (!projects.includes(projectOf(get(selectedId)))) selectedId = projects[0];
   scopeId = null;
   selectedMany = new Set(selection);
   camera = { x: 0, y: 0, scale: 1 };
@@ -651,42 +727,51 @@ function updateWikiLinks(node) {
   }
 }
 
-function submitEditor(form) {
+function readEditorFields(form) {
   const data = new FormData(form);
   const title = data.get('title').trim();
   if (!title) {
     notify('Введите название');
-    return;
+    return null;
   }
-  const node = get(form.dataset.id);
-  if (form.id === 'inspector-editor' && !node) return;
-  const parentId = form.dataset.parent || null;
-  const fields = {
+  return {
     title, color: color(data.get('color')), description: data.get('description').trim(),
     tags: [...new Set(data.get('tags').split(',').map(tag => tag.trim().replace(/^#+/, '')).filter(Boolean))].slice(0, 15),
   };
-  if (node) {
-    inspectorEdit = null;
-    Object.assign(node, fields);
-    updateWikiLinks(node);
-    selectedId = node.id;
-  } else {
-    const { x, y } = form.dataset.x && form.dataset.y ?
-      { x: Number(form.dataset.x), y: Number(form.dataset.y) } : !parentId && (scopeId || groupIds.length) ? { x: 50, y: 50 } : creationPosition(parentId);
-    const item = { id: uid(), parentId, type: 'idea', icon: parentId ? 'bulb' : 'orbit', x, y, ...fields };
-    state.nodes.push(item);
-    updateWikiLinks(item);
-    selectedId = item.id;
-  }
+}
+
+function submitInspectorEditor(form) {
+  const node = get(form.closest('.inspector-card').dataset.id);
+  const fields = readEditorFields(form);
+  if (!node || !fields) return;
+  Object.assign(node, fields);
+  updateWikiLinks(node);
+  save();
+  paintNav();
+  drawMap();
+  finishInspectorEdit(node.id);
+  notify('Изменения сохранены');
+}
+
+function submitEditor(form) {
+  const fields = readEditorFields(form);
+  if (!fields) return;
+  const parentId = form.dataset.parent || null;
+  const { x, y } = form.dataset.x && form.dataset.y ?
+    { x: Number(form.dataset.x), y: Number(form.dataset.y) } : !parentId && (scopeId || groupIds.length) ? { x: 50, y: 50 } : creationPosition(parentId);
+  const node = { id: uid(), parentId, type: 'idea', icon: parentId ? 'bulb' : 'orbit', x, y, ...fields };
+  state.nodes.push(node);
+  updateWikiLinks(node);
+  selectedId = node.id;
   save();
   closeModal();
-  if (!node && (!parentId || !graphNodes().some(item => item.id === selectedId))) openNode(selectedId);
+  if (!parentId || !graphNodes().some(item => item.id === node.id)) openNode(node.id);
   else {
     selectedMany.clear();
     inspectorOpen = true;
     render();
   }
-  notify(node ? 'Изменения сохранены' : parentId ? 'Идея создана' : 'Проект создан');
+  notify(parentId ? 'Идея создана' : 'Проект создан');
 }
 
 function selectedNodes() {
@@ -712,8 +797,7 @@ function showDelete(nodes) {
 }
 
 function deleteSelection() {
-  const target = get(menuContext?.nodeId);
-  showDelete(target && !selectedMany.has(target.id) ? [target] : selectedNodes());
+  showDelete(selectedNodes());
 }
 
 function removeNodes(ids) {
@@ -733,8 +817,8 @@ function removeNodes(ids) {
   groupIds = groupIds.filter(id => !removed.has(id));
   if (groupIds.length === 1) scopeId = groupIds.pop();
   if (!groupIds.length) groupReturn = null;
-  selectedId = get(selectedId)?.id ?? scopeId ?? get(owner)?.id ?? groupIds[0] ?? roots()[0]?.id ?? null;
   selectedMany = new Set([...selectedMany].filter(id => !removed.has(id)));
+  selectedId = get(selectedId)?.id ?? selectedMany.values().next().value ?? scopeId ?? get(owner)?.id ?? groupIds[0] ?? roots()[0]?.id ?? null;
   save();
   closeModal();
   render();
@@ -826,6 +910,7 @@ function showHelp() {
   showModal('help', '', 'Управление картой',
     '<div class="help-list"><div><span>Поиск по названию, заметкам и #тегам</span><kbd>Ctrl K</kbd></div>' +
     '<div><span>Выделить проекты или идеи рамкой</span><kbd>V</kbd></div>' +
+    '<div><span>Добавить к выделению или убрать из него</span><kbd>Ctrl + клик</kbd></div>' +
     '<div><span>Временно взять руку</span><kbd>Пробел</kbd></div>' +
     '<div><span>Вписать карту в окно</span><kbd>0</kbd></div>' +
     '<div><span>Удалить выбранные проекты или идеи</span><kbd>Delete</kbd></div>' +
@@ -923,22 +1008,23 @@ async function importNotes(files) {
   }
 }
 
-function updateColor(value, repaintDetails = true) {
-  const node = get(selectedId);
+function updateColor(control, value) {
+  const card = control.closest('.inspector-card');
+  const node = get(card?.dataset.id);
   if (!node) return;
-  node.color = color(value);
-  save();
-  if (repaintDetails) render();
-  else {
-    paintNav();
-    drawMap();
-    $('.project-hero', inspector)?.setAttribute('style', colorStyle(node));
-    for (const swatch of inspector.querySelectorAll('.swatch')) {
-      const active = swatch.dataset.id === node.color;
-      swatch.classList.toggle('is-active', active);
-      swatch.setAttribute('aria-pressed', String(active));
-    }
+  const hex = color(value);
+  $('.inspector-color', card).value = hex;
+  card.style.cssText = colorStyle({ color: hex });
+  for (const swatch of card.querySelectorAll('.swatch')) {
+    const active = swatch.dataset.id === hex;
+    swatch.classList.toggle('is-active', active);
+    swatch.setAttribute('aria-pressed', String(active));
   }
+  if ($('.inspector-editor', card)) return;
+  node.color = hex;
+  save();
+  paintNav();
+  drawMap();
 }
 
 function setTool(next) {
@@ -971,9 +1057,10 @@ function toggleLink(id) {
 
 const actions = {
   map: goMap,
-  node: id => {
+  node: (id, event) => {
     if (performance.now() < ignoreClickUntil || spaceHeld || tool === 'hand') return;
-    if (scopeId || groupIds.length) selectNode(id);
+    if (event.ctrlKey || event.metaKey || event.shiftKey) toggleNodeSelection(id);
+    else if (scopeId || groupIds.length) selectNode(id);
     else openNode(id);
   },
   open: openNode,
@@ -990,11 +1077,8 @@ const actions = {
   'new-project': () => showEditor({ parentId: null }),
   'new-idea': id => showEditor({ parentId: id }),
   details: selectNode,
-  edit: id => {
-    if (selectedId !== id) selectNode(id);
-    editInInspector(id);
-  },
-  'cancel-inspector-edit': cancelInspectorEdit,
+  edit: editInInspector,
+  'cancel-inspector-edit': finishInspectorEdit,
   'delete-ask': id => showDelete([get(id)]),
   'delete-confirm': data => removeNodes(JSON.parse(data)),
   'delete-selected': deleteSelection,
@@ -1011,7 +1095,7 @@ const actions = {
   'obsidian-open': () => { const url = obsidianUrl(state.vault); if (url) location.href = url; },
   'obsidian-node': id => { const url = obsidianUrl(state.vault, get(id)?.source); if (url) location.href = url; },
   help: showHelp,
-  color: updateColor,
+  color: (value, event) => updateColor(event.target, value),
   link: id => { const node = get(id); if (node) showLinks(node); },
   'toggle-link': toggleLink,
   pointer: () => setTool('pointer'),
@@ -1036,7 +1120,10 @@ document.addEventListener('click', event => {
 });
 
 document.addEventListener('submit', event => {
-  if (event.target.id === 'editor-form' || event.target.id === 'inspector-editor') {
+  if (event.target.matches('.inspector-editor')) {
+    event.preventDefault();
+    submitInspectorEditor(event.target);
+  } else if (event.target.id === 'editor-form') {
     event.preventDefault();
     submitEditor(event.target);
   } else if (event.target.id === 'vault-form') {
@@ -1050,7 +1137,7 @@ document.addEventListener('submit', event => {
 });
 
 document.addEventListener('input', event => {
-  if (event.target.id === 'custom-color') updateColor(event.target.value, false);
+  if (event.target.matches('.inspector-color')) updateColor(event.target, event.target.value);
 });
 
 for (const name of ['import-files', 'import-folder']) {
@@ -1065,8 +1152,10 @@ document.addEventListener('keydown', event => {
   const key = event.key.toLowerCase();
   if (event.defaultPrevented || event.isComposing) return;
   if (!contextMenu.hidden && handleMenuKey(event)) return;
-  if (!modal.open && key === 'escape' && inspectorEdit && inspectorOpen) {
-    cancelInspectorEdit();
+  const editor = event.target.closest('.inspector-editor');
+  if (!modal.open && key === 'escape' && editor) {
+    event.preventDefault();
+    finishInspectorEdit(editor.closest('.inspector-card').dataset.id);
     return;
   }
   if ((event.ctrlKey || event.metaKey) && (key === 'k' || event.code === 'KeyK')) {
@@ -1077,6 +1166,7 @@ document.addEventListener('keydown', event => {
   if (modal.open || event.altKey || event.ctrlKey || event.metaKey ||
       event.target.closest('input, textarea, select, [contenteditable]')) return;
   if (event.code === 'Space') {
+    if (event.target.closest('button:not(.bubble), summary')) return;
     event.preventDefault();
     if (!spaceHeld) {
       spaceHeld = true;
@@ -1151,7 +1241,10 @@ function updateMarquee(point) {
   selectionBox.hidden = false;
   gesture.selection = new Set(graphNodes().filter(node => {
     const visual = motion.point(node.id);
-    return visual && visual.x >= a.x && visual.x <= b.x && visual.y >= a.y && visual.y <= b.y;
+    if (!visual) return false;
+    const dx = visual.x - clamp(visual.x, a.x, b.x);
+    const dy = visual.y - clamp(visual.y, a.y, b.y);
+    return Math.hypot(dx, dy) <= (dragFrames.get(node.id)?.radius ?? 0);
   }).map(node => node.id));
   paintMarqueeSelection(gesture.selection);
 }
@@ -1317,8 +1410,9 @@ function endGesture(event) {
   if (!gesture || event.pointerId !== gesture.id) return;
   const finished = gesture;
   cancelAnimationFrame(finished.panFrame);
-  gesture = null;
   const committed = event.type === 'pointerup';
+  if (committed && finished.dragging && finished.mode === 'select') updateMarquee(localPoint(event));
+  gesture = null;
   if (!finished.dragging) {
     if (!committed || !finished.startedOnBackground || (selectedId === null && !selectedMany.size)) return;
     const point = localPoint(event);
@@ -1361,7 +1455,11 @@ function endGesture(event) {
     });
   } else if (finished.mode === 'select') {
     if (committed && finished.selection.size) finishMarquee(finished.selection);
-    else paintMarqueeSelection(selectedMany);
+    else if (committed) {
+      selectedId = null;
+      selectedMany.clear();
+      render();
+    } else paintMarqueeSelection(selectedMany);
   }
 }
 
@@ -1371,8 +1469,8 @@ canvas.addEventListener('lostpointercapture', endGesture);
 function closeContextMenu(restoreFocus = false) {
   if (contextMenu.hidden) return;
   contextMenu.hidden = true;
-  if (restoreFocus) menuContext?.trigger?.focus({ preventScroll: true });
-  menuContext = null;
+  if (restoreFocus) menuTrigger?.focus({ preventScroll: true });
+  menuTrigger = null;
 }
 
 function menuItem(action, label, icon, id = '', extraClass = '') {
@@ -1397,7 +1495,7 @@ function nodeMenuItems(node) {
 }
 
 function openContextMenu(event, items, trigger = null, node = null) {
-  menuContext = { trigger: trigger ?? document.activeElement, nodeId: node?.id };
+  menuTrigger = trigger ?? document.activeElement;
   contextMenu.setAttribute('aria-label', node ? 'Действия для «' + node.title + '»' : 'Действия на карте');
   contextMenu.innerHTML = items;
   const buttons = contextMenu.querySelectorAll('button');

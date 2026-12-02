@@ -54,7 +54,6 @@
           <section class="canvas-head">
             <h1 id="canvas-title">Карта проектов</h1>
             <p class="canvas-description" id="canvas-description">Откройте проект или выделите рамкой несколько проектов.</p>
-            <button type="button" class="secondary-button leave-selection" id="leave-selection" data-action="leave-selection" hidden>К карте проектов</button>
           </section>
           <div class="canvas-tools" aria-label="Инструменты холста">
             <div class="tool-group">
@@ -74,7 +73,13 @@
             </div>
           </div>
         </main>
-        <aside class="inspector" id="inspector" aria-label="Детали проекта"></aside>
+        <aside class="inspector" id="inspector" aria-label="Детали выделения">
+          <div class="inspector-top"><span class="inspector-eyebrow" id="inspector-label">ДЕТАЛИ</span>
+            <button type="button" class="icon-button" data-action="close-inspector" aria-label="Скрыть детали"><span data-icon="close"></span></button>
+          </div>
+          <div class="inspector-content inspector-cards" id="inspector-content"></div>
+          <div class="inspector-empty" id="inspector-empty" hidden><p>Выберите проект или идею</p></div>
+        </aside>
       </div>
     </div>
   </div>
