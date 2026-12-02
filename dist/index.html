@@ -17,10 +17,6 @@
         <span class="brand-mark" data-icon="orbit"></span>
         <span><strong>Идеосфера</strong><small>Планер проектов</small></span>
       </button>
-      <button class="workspace" data-action="map">
-        <span class="workspace-icon" data-icon="layers"></span>
-        <span><strong>Моё пространство</strong><small>Личный планер</small></span>
-      </button>
       <div class="nav-label">ПРОСТРАНСТВО</div>
       <nav class="side-nav">
         <button class="nav-item is-active" data-action="map"><span data-icon="network"></span><span>Карта проектов</span></button>
@@ -54,9 +50,6 @@
             <div class="bubble-layer" id="bubble-layer"></div>
           </div>
           <div class="selection-box" id="selection-box" hidden></div>
-          <div class="canvas-context-menu" id="canvas-context-menu" hidden>
-            <button type="button" class="canvas-context-action" data-action="context-create"><span data-icon="plus"></span><span id="context-create-label">Новый проект</span></button>
-          </div>
           <div class="map-empty" id="map-empty" hidden></div>
           <section class="canvas-head">
             <h1 id="canvas-title">Карта проектов</h1>
@@ -77,7 +70,7 @@
             </div>
             <div class="tool-group canvas-edit-tools">
               <button type="button" class="icon-button" id="canvas-add" data-action="new" aria-label="Новый проект" title="Новый проект"><span data-icon="plus"></span></button>
-              <button type="button" class="icon-button" id="canvas-delete" data-action="delete-selected" aria-label="Удалить выбранную идею" title="Удалить выбранную идею" disabled><span data-icon="trash"></span></button>
+              <button type="button" class="icon-button" id="canvas-delete" data-action="delete-selected" aria-label="Удалить выбранное" title="Удалить выбранное (Delete)" aria-keyshortcuts="Delete" disabled><span data-icon="trash"></span></button>
             </div>
           </div>
         </main>
@@ -85,6 +78,7 @@
       </div>
     </div>
   </div>
+  <div class="context-menu" id="context-menu" role="menu" aria-label="Действия" hidden></div>
   <dialog class="modal" id="modal" aria-labelledby="modal-title"></dialog>
   <div class="toast" id="toast" role="status" hidden></div>
   <input type="file" id="import-files" accept=".md,.markdown,text/markdown" multiple hidden>
