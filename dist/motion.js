@@ -344,9 +344,9 @@ export function createMotion({ layer, edges, layoutGroups, onFrame }) {
       pinned = { id, point: localPoint(nodes.get(id), position) };
       paint(performance.now());
     },
-    point(id, local = false) {
+    point(id) {
       const node = nodes.get(id);
-      return node ? { ...(local ? node.point : node.visual) } : null;
+      return node ? { ...node.visual } : null;
     },
     finishThrow,
     throwNode(id, { velocity, awayFrom, onSettle }) {

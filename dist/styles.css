@@ -178,6 +178,16 @@ kbd { font: 11px/1.2 "Cascadia Mono", monospace; color: #aaa9be; border: 1px sol
 .wiki-link { padding: 0; color: #bdadff; text-decoration: underline; }
 
 .modal { width: min(470px, calc(100% - 24px)); max-height: min(88vh, 750px); overflow: auto; padding: 0; border: 1px solid #39374e; background: #171824; color: var(--text); border-radius: 15px; box-shadow: 0 20px 90px #05050ada; }
+.modal:has(.creation-project-picker) { width: min(358px, calc(100% - 24px)); }
+.creation-project-picker { display: grid; gap: 6px; max-height: 48vh; overflow: auto; padding: 2px; }
+.creation-project-option, .creation-project-destination { display: flex; align-items: center; gap: 9px; min-width: 0; border: 1px solid #2e3045; border-radius: 8px; background: #1b1b2b; padding: 7px 9px; }
+.creation-project-option { text-align: left; }
+.creation-project-option:hover, .creation-project-option:focus-visible { background: #282239; border-color: #65518d; }
+.creation-project-option:focus-visible { outline-offset: -2px; }
+.creation-project-name { font-size: .88rem; font-weight: 630; overflow-wrap: anywhere; }
+.creation-project-destination { margin-bottom: 14px; }
+.creation-project-destination > span:first-child { color: var(--muted); font-size: .75rem; }
+.creation-project-destination .related-icon { width: 25px; height: 25px; margin-left: 2px; }
 .modal::backdrop { background: #070811b9; backdrop-filter: blur(4px); }
 .modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding: 20px 20px 15px; border-bottom: 1px solid #2d2e42; }
 .modal-head h2 { margin-top: 4px; font-size: 1.46rem; letter-spacing: -.03em; }

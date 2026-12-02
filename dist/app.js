@@ -1,5 +1,5 @@
 import { icon as symbol, isNodeIcon, nodeIcons, seed } from './content.js';
-import { createMotion } from './motion.js';
+import { createMotion, freePosition } from './motion.js';
 import { placeProjectSpheres } from './group-layout.js';
 import { parseMarkdownFiles, exportMarkdown, obsidianUrl } from './obsidian.js';
 import { language, setLanguage, t } from './i18n.js';
@@ -162,10 +162,11 @@ function projectOf(node) {
   return node?.id ?? null;
 }
 
-function creationParent() {
-  if (scopeId) return scopeId;
-  const owner = projectOf(get(selectedId));
-  return groupIds.includes(owner) ? owner : groupIds[0] ?? null;
+function canLink(left, right) {
+  if (!left || !right || left.id === right.id) return false;
+  if (!left.parentId || !right.parentId) return !left.parentId && !right.parentId;
+  const project = projectOf(left);
+  return Boolean(project && project === projectOf(right));
 }
 
 function related(node) {
@@ -186,6 +187,14 @@ function ringPosition(index, total, radiusX = 29, radiusY = 26) {
   return { x: 50 + radiusX * Math.cos(angle), y: 53 + radiusY * Math.sin(angle) };
 }
 
+function hasPosition(point) {
+  return Number.isFinite(point?.x) && Number.isFinite(point?.y);
+}
+
+function groupedPosition(node) {
+  return hasPosition(node.groupPosition) ? node.groupPosition : node;
+}
+
 function groupLayout(width, height, nodes) {
   if (!groupIds.length) return new Map();
   const columns = width < 500 ? 1 : Math.ceil(Math.sqrt(groupIds.length));
@@ -195,8 +204,9 @@ function groupLayout(width, height, nodes) {
   const baseH = clamp(height * .29, 150, 210);
   const membersByProject = new Map(groupIds.map(id => [id, []]));
   for (const node of nodes) {
-    const x = Number.isFinite(node.x) ? node.x : 50;
-    const y = Number.isFinite(node.y) ? node.y : 50;
+    const position = groupedPosition(node);
+    const x = Number.isFinite(position.x) ? position.x : 50;
+    const y = Number.isFinite(position.y) ? position.y : 50;
     membersByProject.get(projectOf(node))?.push({ x: x * baseW / 100, y: y * baseH / 100 });
   }
   const sizes = groupIds.map(id => {
@@ -253,8 +263,9 @@ function graphGeometry(nodes, width, height) {
     const box = groups.get(owner);
     const project = box ? owner : undefined;
     const frame = box?.frame ?? normal;
+    const position = box ? groupedPosition(node) : node;
     const fallback = box ? { x: 50, y: 50 } : ringPosition(index, nodes.length);
-    const point = { x: Number.isFinite(node.x) ? node.x : fallback.x, y: Number.isFinite(node.y) ? node.y : fallback.y };
+    const point = { x: Number.isFinite(position.x) ? position.x : fallback.x, y: Number.isFinite(position.y) ? position.y : fallback.y };
     const radius = Math.round(box ? clamp(width * .044, 30, 42) : (node.id === 'assistant' && !node.parentId ? 73 : 52) * scale);
     positions.set(node.id, { x: frame.x + frame.w * point.x / 100, y: frame.y + frame.h * point.y / 100, radius, project });
     frames.set(node.id, { frame, radius, project });
@@ -373,8 +384,7 @@ function updateGroupGlow(id) {
 }
 
 function updateCanvasActions() {
-  const inProject = Boolean(creationParent());
-  const text = inProject ? t('newIdea') : t('newProject');
+  const text = scopeId || groupIds.length ? t('newIdea') : t('newProject');
   $('#new-label').textContent = text;
   $('#new-label').closest('button').setAttribute('aria-label', text);
   const add = $('#canvas-add');
@@ -490,13 +500,13 @@ async function copyDescription(id) {
   notify('copied');
 }
 
-function describe(text) {
-  const note = text || t('descriptionEmpty');
+function describe(node) {
+  const note = node.description || t('descriptionEmpty');
   const chunks = [];
   let previous = 0;
   for (const match of note.matchAll(/\[\[([^\]|#^]+)(?:[#^][^\]|]*)?(?:\|([^\]]+))?\]\]/g)) {
     const target = resolveTarget(match[1], new Map());
-    if (!target) continue;
+    if (!canLink(node, target)) continue;
     chunks.push(esc(note.slice(previous, match.index)));
     chunks.push(act('related-pick', esc(match[2] || match[1]), 'wiki-link', '', target.id));
     previous = match.index + match[0].length;
@@ -575,7 +585,7 @@ function paintInspectorCard(node, card, editing = false, draft = {}) {
     ? '<label class="field"><span>' + t('description') + '</span><textarea name="description" rows="4" placeholder="' + t('descriptionHint') + '">' +
       esc(draft.description ?? node.description) + '</textarea></label><label class="field"><span>' + t('tags') + '</span><input name="tags" value="' +
       esc(draft.tags ?? node.tags?.join(', ')) + '"></label>'
-    : '<div class="section-header"><h3>' + t('description') + '</h3>' + copy + '</div><p class="description">' + describe(node.description) + '</p>' +
+    : '<div class="section-header"><h3>' + t('description') + '</h3>' + copy + '</div><p class="description">' + describe(node) + '</p>' +
       (tags.length ? '<div class="tag-row">' + tags.map(tag => act('tag-search', '#' + esc(tag), 'tag', t('searchTag', { tag }), tag)).join('') + '</div>' : '');
   const activeColor = color(draft.color ?? node.color).toLowerCase();
   const swatches = palette.map((hex, i) => '<button type="button" class="swatch' + (activeColor === hex ? ' is-active' : '') +
@@ -720,7 +730,8 @@ function openNode(id) {
   const node = get(id);
   const nextScope = projectOf(node);
   if (!nextScope) return;
-  if (scopeId !== nextScope || groupIds.length) camera = { x: 0, y: 0, scale: 1 };
+  const enteringProject = scopeId !== nextScope;
+  if (enteringProject) camera = { x: 0, y: 0, scale: 1 };
   scopeId = nextScope;
   groupIds = [];
   groupReturn = null;
@@ -729,6 +740,7 @@ function openNode(id) {
   selectedMany.clear();
   inspectorOpen = !mobile.matches || Boolean(node.parentId);
   render();
+  if (enteringProject) fitCamera();
 }
 
 function showGroups(ids, selection = []) {
@@ -800,10 +812,34 @@ function editorFields(parentId) {
     color(parentId ? get(parentId)?.color : types.idea.color) + '"></label>';
 }
 
-function showEditor({ parentId = creationParent(), position } = {}) {
+function projectDestination(project) {
+  return '<span class="related-icon" style="' + colorStyle(project) + '">' + glyph(nodeIcon(project), 17) +
+    '</span><span class="creation-project-name">' + esc(project.title) + '</span>';
+}
+
+function showProjectPicker() {
+  const projects = groupIds.map(get).filter(Boolean);
+  if (projects.length === 1) return showEditor({ parentId: projects[0].id });
+  if (!projects.length) return;
+  const choices = projects.map(project => act('choose-project', projectDestination(project) +
+    '<span class="related-arrow">' + glyph('chevronRight', 15) + '</span>', 'creation-project-option', '', project.id)).join('');
+  showModal('project-picker', '', t('chooseProject'), '<div class="creation-project-picker">' + choices + '</div>');
+  $('.creation-project-option', modal).focus();
+}
+
+function startCreation(target) {
+  if (target) return showEditor(target);
+  if (groupIds.length) return showProjectPicker();
+  showEditor({ parentId: scopeId });
+}
+
+function showEditor({ parentId, position }) {
+  const project = get(parentId);
+  const destination = project ? '<div class="creation-project-destination"><span>' + t('project') +
+    '</span>' + projectDestination(project) + '</div>' : '';
   showModal('editor', '', parentId ? t('newIdea') : t('newProject'),
     '<form id="editor-form" novalidate data-parent="' + esc(parentId) +
-    '" data-x="' + esc(position?.x) + '" data-y="' + esc(position?.y) + '">' + editorFields(parentId) +
+    '" data-x="' + esc(position?.x) + '" data-y="' + esc(position?.y) + '">' + destination + editorFields(parentId) +
     '<div class="modal-actions"><span></span>' + act('close-modal', t('cancel'), 'secondary-button') +
     '<button class="primary-button" type="submit">' + t('create') + '</button></div></form>');
   $('#editor-form [name="title"]').focus();
@@ -822,7 +858,7 @@ function neighborsPosition(parentId) {
 }
 
 function addEdge(from, to, kind = 'manual') {
-  if (from && to && from !== to && !state.edges.some(edge =>
+  if (canLink(get(from), get(to)) && !state.edges.some(edge =>
     (edge.from === from && edge.to === to) || (edge.from === to && edge.to === from))) {
     state.edges.push({ from, to, kind });
     return true;
@@ -897,9 +933,13 @@ function submitEditor(form) {
   const parentId = form.dataset.parent || null;
   const fields = readEditorFields(form, parentId ? 'bulb' : 'orbit');
   if (!fields) return;
-  const { x, y } = form.dataset.x && form.dataset.y ?
-    { x: Number(form.dataset.x), y: Number(form.dataset.y) } : !parentId && (scopeId || groupIds.length) ? { x: 50, y: 50 } : creationPosition(parentId);
-  const node = { id: uid(), parentId, type: 'idea', x, y, ...fields };
+  const grouped = groupSpheres.has(parentId);
+  const position = form.dataset.x && form.dataset.y ? { x: Number(form.dataset.x), y: Number(form.dataset.y) } :
+    parentId && parentId !== scopeId && !grouped ? neighborsPosition(parentId) :
+    !parentId && (scopeId || groupIds.length) ? { x: 50, y: 50 } : creationPosition(parentId);
+  const solo = grouped ? neighborsPosition(parentId) : position;
+  const node = { id: uid(), parentId, type: 'idea', ...solo, ...fields };
+  if (grouped) node.groupPosition = position;
   state.nodes.push(node);
   updateWikiLinks(node);
   selectedId = node.id;
@@ -1021,7 +1061,7 @@ function showLinks(node, query = '', focus = true) {
   const field = $('#link-search');
   const fill = () => {
     const term = field.value.trim().toLocaleLowerCase('ru');
-    const matches = state.nodes.filter(other => other.id !== node.id && other.parentId !== node.id && node.parentId !== other.id &&
+    const matches = state.nodes.filter(other => canLink(node, other) &&
       other.title.toLocaleLowerCase('ru').includes(term));
     const links = new Set(connected(node.id));
     $('#link-list').innerHTML = matches.map(other =>
@@ -1107,11 +1147,11 @@ async function importNotes(files) {
       if (Array.isArray(note.tags)) node.tags = note.tags.map(String);
       if (Number.isFinite(note.x)) node.x = note.x;
       if (Number.isFinite(note.y)) node.y = note.y;
+      if (hasPosition(note.groupPosition)) node.groupPosition = note.groupPosition;
       byPath.set(key, node);
       return { note, node };
     });
     const updated = new Set(pairs.map(({ node }) => node.id));
-    state.edges = state.edges.filter(edge => edge.kind !== 'imported' || !updated.has(edge.from));
     for (const { note, node } of pairs) {
       if (note.parent !== undefined) {
         const parentId = safeParent(node, resolveTarget(note.parent, byPath));
@@ -1121,7 +1161,6 @@ async function importNotes(files) {
         }
         node.parentId = parentId;
       }
-      for (const link of note.links ?? []) addEdge(node.id, resolveTarget(link, byPath)?.id, 'imported');
       for (const [index, task] of (note.tasks ?? []).entries()) {
         const type = task.done ? 'done' : 'task';
         let item = state.nodes.find(candidate => candidate.parentId === node.id && candidate.importTaskIndex === index);
@@ -1132,6 +1171,11 @@ async function importNotes(files) {
         }
         Object.assign(item, { type, title: task.title, color: types[type].color, icon: types[type].icon });
       }
+    }
+    state.edges = state.edges.filter(edge => canLink(get(edge.from), get(edge.to)) &&
+      (edge.kind !== 'imported' || !updated.has(edge.from)));
+    for (const { note, node } of pairs) {
+      for (const link of note.links ?? []) addEdge(node.id, resolveTarget(link, byPath)?.id, 'imported');
     }
     save();
     closeModal();
@@ -1211,8 +1255,9 @@ const actions = {
     else showGroups([...groupIds, id]);
   },
   pick: id => { closeModal(); openNode(id); },
-  new: () => showEditor(),
-  'context-create': data => showEditor(JSON.parse(data)),
+  new: () => startCreation(),
+  'context-create': data => startCreation(JSON.parse(data)),
+  'choose-project': id => showEditor({ parentId: id }),
   'new-project': () => showEditor({ parentId: null }),
   'new-idea': id => showEditor({ parentId: id }),
   details: selectNode,
@@ -1376,6 +1421,17 @@ function storedPosition(point, { frame }) {
   };
 }
 
+function saveDragPosition(node, position, groupId) {
+  if (groupId) {
+    node.groupPosition = position;
+    return;
+  }
+  if (node.parentId && !hasPosition(node.groupPosition) && hasPosition(node)) {
+    node.groupPosition = { x: node.x, y: node.y };
+  }
+  Object.assign(node, position);
+}
+
 function marquee(start, point) {
   return { left: Math.min(start.x, point.x), right: Math.max(start.x, point.x),
     top: Math.min(start.y, point.y), bottom: Math.max(start.y, point.y) };
@@ -1408,19 +1464,6 @@ function finishMarquee(selection) {
   if (!scopeId && !groupIds.length && picked.length > 1) {
     showGroups(picked, picked);
     return;
-  }
-  if (scopeId || groupIds.length) {
-    const projects = new Set(scopeId ? [scopeId] : groupIds);
-    for (const id of picked) {
-      for (const target of connected(id)) {
-        const owner = projectOf(get(target));
-        if (owner) projects.add(owner);
-      }
-    }
-    if (projects.size > (scopeId ? 1 : groupIds.length)) {
-      showGroups(projects, picked);
-      return;
-    }
   }
   selectedId = picked[0];
   inspectorOpen = true;
@@ -1475,20 +1518,13 @@ function dropTargetFor(drag) {
   let closest = null;
   let nearestGap = Math.max(7, 14 / drag.camera.scale);
   for (const [id, frame] of dragFrames) {
-    if (id === drag.node.id || drag.linked.has(id)) continue;
+    if (drag.linked.has(id) || !canLink(drag.node, get(id))) continue;
     const target = motion.point(id);
     if (!target) continue;
     const radius = source.radius + frame.radius;
     const previewGrowth = id === drag.dropTarget ? frame.radius * .13 : 0;
-    const distance = point => Math.max(Math.hypot(point.x - drag.current.x, point.y - drag.current.y),
-      Math.hypot(point.x - held.x, point.y - held.y) - previewGrowth);
-    let gap = distance(target) - radius;
-    const offset = drag.projectOffsets.get(frame.project);
-    if (offset && frame.project !== source.project) {
-      // The destination may have shifted away with its sphere since this drag started.
-      const local = motion.point(id, true);
-      gap = Math.min(gap, distance({ x: local.x + offset.x, y: local.y + offset.y }) - radius);
-    }
+    const gap = Math.max(Math.hypot(target.x - drag.current.x, target.y - drag.current.y),
+      Math.hypot(target.x - held.x, target.y - held.y) - previewGrowth) - radius;
     if (id === drag.dropTarget && gap <= Math.max(10, 23 / drag.camera.scale)) return id;
     if (gap < nearestGap) {
       closest = id;
@@ -1534,7 +1570,6 @@ canvas.addEventListener('pointerdown', event => {
   if (start) {
     gesture.samples = [{ ...start, time: event.timeStamp }];
     gesture.linked = new Set(connected(node.id));
-    gesture.projectOffsets = new Map([...groupSpheres].map(([id, sphere]) => [id, sphere.offset]));
     gesture.element = event.target.closest('.node');
   }
   if (event.button === 1) event.preventDefault();
@@ -1612,7 +1647,7 @@ function endGesture(event) {
       velocity: releaseVelocity(finished.samples, event.timeStamp),
       awayFrom: linked ? target : null,
       onSettle(point) {
-        Object.assign(finished.node, storedPosition(point, bounds));
+        saveDragPosition(finished.node, storedPosition(point, bounds), bounds.project);
         save();
       },
     });
@@ -1716,26 +1751,49 @@ document.addEventListener('contextmenu', event => {
     openContextMenu(event, nodeMenuItems(node), trigger, t('itemActions', { title: node.title }));
   } else if (canvas.contains(event.target) && canCreateAt(event)) {
     event.preventDefault();
-    const parentId = creationParent();
-    const position = creationPosition(parentId, localPoint(event));
-    openContextMenu(event, menuItem('context-create', parentId ? t('newIdea') : t('newProject'), 'plus',
-      JSON.stringify({ parentId, position })));
+    const target = creationTargetAt(localPoint(event));
+    const label = target?.parentId || groupIds.length ? t('newIdea') : t('newProject');
+    openContextMenu(event, menuItem('context-create', label, 'plus', JSON.stringify(target)),
+      null, target?.parentId ? t('itemActions', { title: get(target.parentId).title }) : t('mapActions'));
   } else if (contextMenu.contains(event.target)) {
     event.preventDefault();
   }
 });
 
 canvas.addEventListener('dblclick', event => {
-  if (!scopeId || !canCreateAt(event)) return;
-  const parentId = creationParent();
-  showEditor({ parentId, position: creationPosition(parentId, localPoint(event)) });
+  if ((!scopeId && !groupIds.length) || !canCreateAt(event)) return;
+  startCreation(creationTargetAt(localPoint(event)));
 });
 
-function creationPosition(parentId, screenPoint = { x: canvas.clientWidth / 2, y: canvas.clientHeight / 2 }) {
+function creationTargetAt(screenPoint) {
+  let parentId = scopeId;
+  if (groupIds.length) {
+    const point = worldPoint(screenPoint);
+    const sphere = [...groupSpheres.values()].find(group =>
+      Math.hypot(point.x - group.point.x, point.y - group.point.y) <= group.radius);
+    if (!sphere) return null;
+    parentId = sphere.id;
+  }
+  return { parentId, position: creationPosition(parentId, screenPoint) };
+}
+
+function creationPosition(parentId, screenPoint) {
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
   const probe = { id: '', parentId, x: 50, y: 50 };
-  const bounds = graphGeometry([...graphNodes(), probe], canvas.clientWidth, canvas.clientHeight).frames.get('');
-  const point = worldPoint(screenPoint);
-  const offset = groupSpheres.get(bounds.project)?.offset;
+  const bounds = graphGeometry([...graphNodes(), probe], width, height).frames.get('');
+  const sphere = groupSpheres.get(bounds.project);
+  let point = screenPoint ? worldPoint(screenPoint) : sphere?.point ?? worldPoint({ x: width / 2, y: height / 2 });
+  if (sphere && !screenPoint) {
+    const obstacles = [];
+    for (const [id, bounds] of dragFrames) {
+      if (bounds.project !== sphere.id) continue;
+      const member = motion.point(id);
+      if (member) obstacles.push({ anchor: { radius: bounds.radius }, point: member });
+    }
+    point = freePosition({ anchor: { radius: bounds.radius }, point, phase: 0 }, point, obstacles, 14);
+  }
+  const offset = sphere?.offset;
   return storedPosition(offset ? { x: point.x - offset.x, y: point.y - offset.y } : point, bounds);
 }
 
@@ -1746,5 +1804,6 @@ mobile.addEventListener('change', () => {
   render();
 });
 
+state.edges = state.edges.filter(edge => canLink(get(edge.from), get(edge.to)));
 translateInterface();
 render();

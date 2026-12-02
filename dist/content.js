@@ -67,7 +67,6 @@ const items = [
 export const seed = {
   nodes: items.map(([id, title, description, type, color, icon, x, y, parentId = null, tags = []]) =>
     ({ id, title, description, type, color, icon, x, y, parentId, tags })),
-  edges: [['assistant','studio'],['assistant','library'],['assistant','slow'],['assistant','assistant-plan'],
-    ['assistant','assistant-task'],['assistant','assistant-done'],['studio','signal'],['studio','frames'],
+  edges: [['assistant','studio'],['assistant','library'],['assistant','slow'],['studio','signal'],['studio','frames'],
     ['weekend','library'],['library','slow'],['frames','slow']].map(([from, to]) => ({from, to})),
 };

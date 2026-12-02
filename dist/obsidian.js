@@ -54,7 +54,7 @@ export async function parseMarkdownFiles(files) {
       color: planner && /^#[\da-f]{6}$/i.test(fields.color) ? fields.color : undefined,
       icon: planner && isNodeIcon(fields.icon) ? fields.icon : undefined,
       links: [...new Set(links.filter(Boolean))], tasks,
-      ...(planner ? { parent: fields.parent ?? '', tags: fields.tags, x: fields.x, y: fields.y } : {}),
+      ...(planner ? { parent: fields.parent ?? '', tags: fields.tags, x: fields.x, y: fields.y, groupPosition: fields.groupPosition } : {}),
     };
   }));
 }
@@ -134,12 +134,10 @@ function markdownFiles(state) {
   return state.nodes.map(node => {
     const fields = {
       ideasfera: 1, title: node.title, type: node.type, color: node.color, icon: node.icon, tags: node.tags || [],
-      parent: paths.get(node.parentId) || '', x: node.x ?? null, y: node.y ?? null,
+      parent: paths.get(node.parentId) || '', x: node.x ?? null, y: node.y ?? null, groupPosition: node.groupPosition,
     };
     const front = Object.entries(fields).filter(([, value]) => value !== undefined).map(([key, value]) => key + ': ' + JSON.stringify(value)).join('\n');
-    const linked = [...new Set(state.edges.flatMap(edge => edge.from === node.id ? [edge.to] : edge.to === node.id ? [edge.from] : []))];
-    if (node.parentId) linked.push(node.parentId);
-    for (const item of state.nodes) if (item.parentId === node.id) linked.push(item.id);
+    const linked = state.edges.flatMap(edge => edge.from === node.id ? [edge.to] : edge.to === node.id ? [edge.from] : []);
     const links = [...new Set(linked)].filter(id => paths.has(id)).map(id => '- [[' + paths.get(id) + ']]');
     const body = ['---', front, '---', '', '# ' + node.title.replace(/\r?\n/g, ' '), '', node.description || ''];
     if (links.length) body.push('', '<!-- ideasfera-links -->', '## ' + t('links'), '', ...links);
